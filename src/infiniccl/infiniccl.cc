@@ -3,10 +3,11 @@
 #include "./ascend/infiniccl_ascend.h"
 #include "./cambricon/infiniccl_cambricon.h"
 #include "./cuda/infiniccl_cuda.h"
+#include "./kunlun/infiniccl_kunlun.h"
 #include "./metax/infiniccl_metax.h"
 #include "./moore/infiniccl_moore.h"
 
-__C infiniStatus_t infinicclCommInitAll(
+INFINI_EXTERN_C infiniStatus_t infinicclCommInitAll(
     infiniDevice_t device_type,
     infinicclComm_t *comms,
     int ndevice,
@@ -23,6 +24,7 @@ __C infiniStatus_t infinicclCommInitAll(
         COMM_INIT_ALL(INFINI_DEVICE_CAMBRICON, cambricon);
         COMM_INIT_ALL(INFINI_DEVICE_METAX, metax);
         COMM_INIT_ALL(INFINI_DEVICE_MOORE, moore);
+        COMM_INIT_ALL(INFINI_DEVICE_KUNLUN, kunlun);
     default:
         return INFINI_STATUS_DEVICE_TYPE_NOT_SUPPORTED;
     }
@@ -30,7 +32,7 @@ __C infiniStatus_t infinicclCommInitAll(
 #undef COMM_INIT_ALL
 }
 
-__C infiniStatus_t infinicclCommDestroy(infinicclComm_t comm) {
+INFINI_EXTERN_C infiniStatus_t infinicclCommDestroy(infinicclComm_t comm) {
     if (comm == nullptr) {
         return INFINI_STATUS_SUCCESS;
     }
@@ -46,14 +48,14 @@ __C infiniStatus_t infinicclCommDestroy(infinicclComm_t comm) {
         COMM_DESTROY(INFINI_DEVICE_CAMBRICON, cambricon);
         COMM_DESTROY(INFINI_DEVICE_METAX, metax);
         COMM_DESTROY(INFINI_DEVICE_MOORE, moore);
-
+        COMM_DESTROY(INFINI_DEVICE_KUNLUN, kunlun);
     default:
         return INFINI_STATUS_DEVICE_TYPE_NOT_SUPPORTED;
     }
 #undef COMM_DESTROY
 }
 
-__C infiniStatus_t infinicclAllReduce(
+INFINI_EXTERN_C infiniStatus_t infinicclAllReduce(
     void *sendbuf,
     void *recvbuf,
     size_t count,
@@ -77,6 +79,7 @@ __C infiniStatus_t infinicclAllReduce(
         ALL_REDUCE(INFINI_DEVICE_CAMBRICON, cambricon);
         ALL_REDUCE(INFINI_DEVICE_METAX, metax);
         ALL_REDUCE(INFINI_DEVICE_MOORE, moore);
+        ALL_REDUCE(INFINI_DEVICE_KUNLUN, kunlun);
 
     default:
         return INFINI_STATUS_DEVICE_TYPE_NOT_SUPPORTED;

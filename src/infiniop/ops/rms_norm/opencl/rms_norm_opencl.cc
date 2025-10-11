@@ -2,6 +2,7 @@
 #include "../../../../infinirt/opencl/infinirt_opencl.h"
 #include "../../../devices/opencl/opencl_common.h"
 #include <CL/cl.h>
+#include <cstring>
 #include <fstream>
 #include <memory>
 #include <sstream>
@@ -26,7 +27,7 @@ static const char *RmsNormKernelSource = R"CLC(
 #define ITEMS_THREAD 1
 #endif
 
-typedef unsigned int Tidx;
+typedef int Tidx;
 
 kernel void rms_norm(
     global Ta *y_,
@@ -226,6 +227,8 @@ namespace op::rms_norm::opencl {
 
 struct Descriptor::Opaque {
     std::shared_ptr<device::opencl::Handle::Internal> internal;
+    cl_program program_cache=NULL;
+    cl_kernel kernel_cache=NULL;
 };
 
 Descriptor::~Descriptor() {
@@ -261,7 +264,9 @@ infiniStatus_t launchKernel(
     size_t block_size,
     cl_context context,
     cl_device_id device,
-    cl_command_queue cl_queue) {
+    cl_command_queue cl_queue,
+    cl_program& program,
+    cl_kernel& kernel) {
     std::string dt_a, dt_w, dt_compute;
     dt_compute = "float";
     if (!dtypeToClType(atype, dt_a)) {
@@ -277,44 +282,49 @@ infiniStatus_t launchKernel(
     size_t src_len = std::strlen(src_ptr);
 
     cl_int clerr;
-    cl_program program = clCreateProgramWithSource(context, 1, &src_ptr, &src_len, &clerr);
-    if (clerr != CL_SUCCESS || program == nullptr) {
-        return INFINI_STATUS_INTERNAL_ERROR;
-    }
-
-    // build options
-    std::string build_opts;
-    build_opts += "-D Ta=" + dt_a + " ";
-    build_opts += "-D Tw=" + dt_w + " ";
-    build_opts += "-D Tc=" + dt_compute + " ";
-    build_opts += "-D ITEMS_THREAD=" + std::to_string(items_perthread) + " ";
-    build_opts += "-cl-std=CL2.0 ";
-
-    clerr = clBuildProgram(program, 1, &device, build_opts.c_str(), nullptr, nullptr);
-    if (clerr != CL_SUCCESS) {
-        // build log
-        size_t log_size = 0;
-        clGetProgramBuildInfo(program, device, CL_PROGRAM_BUILD_LOG, 0, nullptr, &log_size);
-        if (log_size > 0) {
-            std::vector<char> log(log_size + 1);
-            clGetProgramBuildInfo(program, device, CL_PROGRAM_BUILD_LOG, log_size, log.data(), nullptr);
-            log[log_size] = '\0';
-            printf("OpenCL build log: %s\n", log.data());
+    if(program==NULL){
+        program = clCreateProgramWithSource(context, 1, &src_ptr, &src_len, &clerr);
+        if (clerr != CL_SUCCESS || program == nullptr) {
+            return INFINI_STATUS_INTERNAL_ERROR;
         }
-        clReleaseProgram(program);
-        return INFINI_STATUS_INTERNAL_ERROR;
-    }
 
-    cl_kernel kernel = clCreateKernel(program, "rms_norm", &clerr);
-    if (clerr != CL_SUCCESS || kernel == nullptr) {
-        clReleaseProgram(program);
-        return INFINI_STATUS_INTERNAL_ERROR;
+        // build options
+        std::string build_opts;
+        build_opts += "-D Ta=" + dt_a + " ";
+        build_opts += "-D Tw=" + dt_w + " ";
+        build_opts += "-D Tc=" + dt_compute + " ";
+        build_opts += "-D ITEMS_THREAD=" + std::to_string(items_perthread) + " ";
+        build_opts += "-cl-std=CL2.0 ";
+
+        clerr = clBuildProgram(program, 1, &device, build_opts.c_str(), nullptr, nullptr);
+        if (clerr != CL_SUCCESS) {
+            // build log
+            size_t log_size = 0;
+            clGetProgramBuildInfo(program, device, CL_PROGRAM_BUILD_LOG, 0, nullptr, &log_size);
+            if (log_size > 0) {
+                std::vector<char> log(log_size + 1);
+                clGetProgramBuildInfo(program, device, CL_PROGRAM_BUILD_LOG, log_size, log.data(), nullptr);
+                log[log_size] = '\0';
+                printf("OpenCL build log: %s\n", log.data());
+            }
+            clReleaseProgram(program);
+            return INFINI_STATUS_INTERNAL_ERROR;
+        }
+    }
+    if(kernel==NULL){
+        kernel = clCreateKernel(program, "rms_norm", &clerr);
+        if (clerr != CL_SUCCESS || kernel == nullptr) {
+            clReleaseProgram(program);
+            return INFINI_STATUS_INTERNAL_ERROR;
+        }
     }
 
     int arg_idx = 0;
     void *y_svm = NULL;
+    void *x_svm = NULL;
+    void *w_svm = NULL;
     clerr = clSetKernelArgSVMPointer(kernel, arg_idx++, y);
-    if (clerr != CL_SUCCESS) { // for python test
+    if (clerr != CL_SUCCESS) {
         infinirtMalloc(&y_svm, ((batch_size - 1) * stride_y_batch + (nhead - 1) * stride_y_nhead + dim) * dtypeSize(atype));
         infinirtMemcpy(y_svm, y, ((batch_size - 1) * stride_y_batch + (nhead - 1) * stride_y_nhead + dim) * dtypeSize(atype), INFINIRT_MEMCPY_H2D);
         arg_idx -= 1;
@@ -325,21 +335,19 @@ infiniStatus_t launchKernel(
     cl_int s_y_nhead = static_cast<cl_int>(stride_y_nhead);
     clerr |= clSetKernelArg(kernel, arg_idx++, sizeof(cl_int), &s_y_nhead);
     clerr |= clSetKernelArgSVMPointer(kernel, arg_idx++, x);
-    if (clerr != CL_SUCCESS) { // for python test
-        void *x_svm = NULL;
+    if (clerr != CL_SUCCESS) {
         infinirtMalloc(&x_svm, ((batch_size - 1) * stride_x_batch + (nhead - 1) * stride_x_nhead + dim) * dtypeSize(atype));
         infinirtMemcpy(x_svm, x, ((batch_size - 1) * stride_x_batch + (nhead - 1) * stride_x_nhead + dim) * dtypeSize(atype), INFINIRT_MEMCPY_H2D);
         arg_idx -= 1;
         clerr = clSetKernelArgSVMPointer(kernel, arg_idx++, x_svm);
     }
-    printf("%d , %d , %d, \n", batch_size, static_cast<int>(stride_y_batch), static_cast<int>(stride_x_batch));
+    // printf("%d , %d , %d, \n", batch_size, static_cast<int>(stride_y_batch), static_cast<int>(stride_x_batch));
     cl_int s_x_batch = static_cast<cl_int>(stride_x_batch);
     clerr |= clSetKernelArg(kernel, arg_idx++, sizeof(cl_int), &s_x_batch);
     cl_int s_x_nhead = static_cast<cl_int>(stride_x_nhead);
     clerr |= clSetKernelArg(kernel, arg_idx++, sizeof(cl_int), &s_x_nhead);
     clerr |= clSetKernelArgSVMPointer(kernel, arg_idx++, w);
-    if (clerr != CL_SUCCESS) { // for python test
-        void *w_svm = NULL;
+    if (clerr != CL_SUCCESS) {
         infinirtMalloc(&w_svm, dim * dtypeSize(wtype));
         infinirtMemcpy(w_svm, w, dim * dtypeSize(wtype), INFINIRT_MEMCPY_H2D);
         arg_idx -= 1;
@@ -359,13 +367,20 @@ infiniStatus_t launchKernel(
         clReleaseProgram(program);
         return INFINI_STATUS_INTERNAL_ERROR;
     }
-    if (y_svm) { // for python test
+    if (y_svm) {
         infinirtMemcpy(y, y_svm, ((batch_size - 1) * stride_y_batch + (nhead - 1) * stride_y_nhead + dim) * dtypeSize(atype), INFINIRT_MEMCPY_D2H);
+        infinirtFree(y_svm);
+    }
+    if (x_svm) {
+        infinirtFree(x_svm);
+    }
+    if (w_svm) {
+        infinirtFree(w_svm);
     }
 
     // cleanup program/kernel
-    clReleaseKernel(kernel);
-    clReleaseProgram(program);
+    // clReleaseKernel(kernel);
+    // clReleaseProgram(program);
 
     return INFINI_STATUS_SUCCESS;
 }
@@ -374,7 +389,9 @@ infiniStatus_t Descriptor::calculate(
     void *workspace, size_t workspace_size,
     void *y, const void *x, const void *w,
     void *stream) const {
-
+    // std::cout<<"RMS_NORM Running"<<std::endl;
+    using clock = std::chrono::steady_clock;        // 单调时钟
+    auto t0 = clock::now();    
     if (workspace_size < _workspace_size) {
         return INFINI_STATUS_INSUFFICIENT_WORKSPACE;
     }
@@ -392,13 +409,47 @@ infiniStatus_t Descriptor::calculate(
 
     CHECK_STATUS(infinirtGetOpenclDevice(&device));
     CHECK_STATUS(infinirtGetOpenclContext(&context));
+
+    auto device_cl = reinterpret_cast<cl_device_id>(device);
+    cl_context context_cl = reinterpret_cast<cl_context>(context);
+
+    cl_uint num_devices;
+    auto err_c = clGetContextInfo(context_cl, CL_CONTEXT_NUM_DEVICES, sizeof(num_devices), &num_devices, nullptr);
+    if (err_c != CL_SUCCESS) {
+        std::cerr << "Error getting context device count!" << std::endl;
+    } 
+    // else {
+    //     std::cout << "Number of Devices in Context: " << num_devices << std::endl;
+    // }
+
+    // 获取上下文中的设备列表
+    cl_device_id *devices_in_context = new cl_device_id[num_devices];
+    err_c = clGetContextInfo(context_cl, CL_CONTEXT_DEVICES, num_devices * sizeof(cl_device_id), devices_in_context, nullptr);
+    if (err_c != CL_SUCCESS) {
+        std::cerr << "Error getting devices in context!" << std::endl;
+    } 
+
+    char device_name[1024];
+    auto err = clGetDeviceInfo(device_cl, CL_DEVICE_NAME, sizeof(device_name), device_name, nullptr);
+    if (err != CL_SUCCESS) {
+        std::cerr << "Error getting device name!" << std::endl;
+    } 
+    // else {
+    //     std::cout << "Device Name: " << device_name << std::endl;
+    // }
+
     cl_context clcontext = static_cast<cl_context>(context);
     cl_device_id cldevice = static_cast<cl_device_id>(device);
     if (!stream) {
         CHECK_STATUS(infinirtGetOpenclStream(&stream));
     }
     cl_command_queue clqueue = static_cast<cl_command_queue>(stream);
-    CHECK_STATUS(launchKernel(batch_size, nhead, dim, y, _info.atype, stride_y_batch, stride_y_nhead, x, stride_x_batch, stride_x_nhead, w, _info.wtype, _info.epsilon, block_size, clcontext, cldevice, clqueue));
+    auto& cache_program = this->_opaque->program_cache;
+    auto& cache_kernel = this->_opaque->kernel_cache;
+    CHECK_STATUS(launchKernel(batch_size, nhead, dim, y, _info.atype, stride_y_batch, stride_y_nhead, x, stride_x_batch, stride_x_nhead, w, _info.wtype, _info.epsilon, block_size, clcontext, cldevice, clqueue,cache_program,cache_kernel));
+    auto t1 = clock::now();
+    auto ms = std::chrono::duration_cast<std::chrono::microseconds>(t1 - t0).count();
+    std::cout << "RMS_NORM_TIME: " << ms/1000.0 << " ms\n";
     return INFINI_STATUS_SUCCESS;
 }
 

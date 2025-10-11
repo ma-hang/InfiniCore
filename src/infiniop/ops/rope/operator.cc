@@ -23,15 +23,18 @@
 #ifdef ENABLE_MOORE_API
 #include "moore/rope_moore.h"
 #endif
-
-__C infiniStatus_t infiniopCreateRoPEDescriptor(
+#ifdef ENABLE_OPENCL_API
+#include "opencl/rope_opencl.h"
+#endif
+INFINI_EXTERN_C infiniStatus_t infiniopCreateRoPEDescriptor(
     infiniopHandle_t handle,
     infiniopRoPEDescriptor_t *desc_ptr,
     infiniopTensorDescriptor_t y,
     infiniopTensorDescriptor_t x,
     infiniopTensorDescriptor_t pos_ids,
     infiniopTensorDescriptor_t sin_table,
-    infiniopTensorDescriptor_t cos_table) {
+    infiniopTensorDescriptor_t cos_table,
+    infiniopRoPEAlgo_t algo) {
 
 #define CREATE(CASE, NAMESPACE)                                             \
     case CASE:                                                              \
@@ -42,7 +45,8 @@ __C infiniStatus_t infiniopCreateRoPEDescriptor(
             x,                                                              \
             pos_ids,                                                        \
             sin_table,                                                      \
-            cos_table)
+            cos_table,                                                      \
+            algo)
 
     switch (handle->device) {
 #ifdef ENABLE_CPU_API
@@ -69,6 +73,9 @@ __C infiniStatus_t infiniopCreateRoPEDescriptor(
 #ifdef ENABLE_CAMBRICON_API
         CREATE(INFINI_DEVICE_CAMBRICON, bang);
 #endif
+#ifdef ENABLE_OPENCL_API
+        CREATE(INFINI_DEVICE_OPENCL,opencl);
+#endif
     }
 
 #undef CREATE
@@ -76,7 +83,7 @@ __C infiniStatus_t infiniopCreateRoPEDescriptor(
     return INFINI_STATUS_DEVICE_TYPE_NOT_SUPPORTED;
 }
 
-__C infiniStatus_t infiniopGetRoPEWorkspaceSize(infiniopRoPEDescriptor_t desc,
+INFINI_EXTERN_C infiniStatus_t infiniopGetRoPEWorkspaceSize(infiniopRoPEDescriptor_t desc,
                                                 size_t *size) {
 #define GET(CASE, NAMESPACE)                                                                      \
     case CASE:                                                                                    \
@@ -108,6 +115,9 @@ __C infiniStatus_t infiniopGetRoPEWorkspaceSize(infiniopRoPEDescriptor_t desc,
 #ifdef ENABLE_ASCEND_API
         GET(INFINI_DEVICE_ASCEND, ascend);
 #endif
+#ifdef ENABLE_OPENCL_API
+        GET(INFINI_DEVICE_OPENCL,opencl);
+#endif
     }
 
 #undef GET
@@ -115,7 +125,7 @@ __C infiniStatus_t infiniopGetRoPEWorkspaceSize(infiniopRoPEDescriptor_t desc,
     return INFINI_STATUS_DEVICE_TYPE_NOT_SUPPORTED;
 }
 
-__C infiniStatus_t infiniopRoPE(
+INFINI_EXTERN_C infiniStatus_t infiniopRoPE(
     infiniopRoPEDescriptor_t desc,
     void *workspace,
     size_t workspace_size,
@@ -156,6 +166,9 @@ __C infiniStatus_t infiniopRoPE(
 #ifdef ENABLE_ASCEND_API
         CALCULATE(INFINI_DEVICE_ASCEND, ascend);
 #endif
+#ifdef ENABLE_OPENCL_API
+        CALCULATE(INFINI_DEVICE_OPENCL,opencl);
+#endif
     }
 
 #undef CALCULATE
@@ -163,7 +176,7 @@ __C infiniStatus_t infiniopRoPE(
     return INFINI_STATUS_DEVICE_TYPE_NOT_SUPPORTED;
 }
 
-__C infiniStatus_t
+INFINI_EXTERN_C infiniStatus_t
 infiniopDestroyRoPEDescriptor(infiniopRoPEDescriptor_t desc) {
 
 #define DELETE(CASE, NAMESPACE)                                                 \
@@ -195,6 +208,9 @@ infiniopDestroyRoPEDescriptor(infiniopRoPEDescriptor_t desc) {
 #endif
 #ifdef ENABLE_ASCEND_API
         DELETE(INFINI_DEVICE_ASCEND, ascend);
+#endif
+#ifdef ENABLE_OPENCL_API
+        DELETE(INFINI_DEVICE_OPENCL,opencl);
 #endif
     }
 

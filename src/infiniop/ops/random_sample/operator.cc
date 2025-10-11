@@ -23,8 +23,10 @@
 #ifdef ENABLE_KUNLUN_API
 #include "kunlun/random_sample_kunlun.h"
 #endif
-
-__C infiniStatus_t
+#ifdef ENABLE_OPENCL_API
+#include "opencl/random_sample_opencl.h"
+#endif
+INFINI_EXTERN_C infiniStatus_t
 infiniopCreateRandomSampleDescriptor(
     infiniopHandle_t handle,
     infiniopRandomSampleDescriptor_t *desc_ptr,
@@ -65,6 +67,10 @@ infiniopCreateRandomSampleDescriptor(
 #ifdef ENABLE_KUNLUN_API
         CREATE(INFINI_DEVICE_KUNLUN, kunlun);
 #endif
+#ifdef ENABLE_OPENCL_API
+        CREATE(INFINI_DEVICE_OPENCL, opencl);
+#endif
+
 
     default:
         return INFINI_STATUS_DEVICE_TYPE_NOT_SUPPORTED;
@@ -73,7 +79,7 @@ infiniopCreateRandomSampleDescriptor(
 #undef CREATE
 };
 
-__C infiniStatus_t infiniopGetRandomSampleWorkspaceSize(
+INFINI_EXTERN_C infiniStatus_t infiniopGetRandomSampleWorkspaceSize(
     infiniopRandomSampleDescriptor_t desc,
     size_t *size) {
 
@@ -110,6 +116,9 @@ __C infiniStatus_t infiniopGetRandomSampleWorkspaceSize(
 #ifdef ENABLE_KUNLUN_API
         GET(INFINI_DEVICE_KUNLUN, kunlun);
 #endif
+#ifdef ENABLE_OPENCL_API
+        GET(INFINI_DEVICE_OPENCL, opencl);
+#endif
 
     default:
         return INFINI_STATUS_DEVICE_TYPE_NOT_SUPPORTED;
@@ -118,7 +127,7 @@ __C infiniStatus_t infiniopGetRandomSampleWorkspaceSize(
 #undef GET
 }
 
-__C infiniStatus_t infiniopRandomSample(
+INFINI_EXTERN_C infiniStatus_t infiniopRandomSample(
     infiniopRandomSampleDescriptor_t desc,
     void *workspace,
     size_t workspace_size,
@@ -165,6 +174,9 @@ __C infiniStatus_t infiniopRandomSample(
 #ifdef ENABLE_KUNLUN_API
         CALCULATE(INFINI_DEVICE_KUNLUN, kunlun);
 #endif
+#ifdef ENABLE_OPENCL_API
+        CALCULATE(INFINI_DEVICE_OPENCL, opencl);
+#endif
 
     default:
         return INFINI_STATUS_DEVICE_TYPE_NOT_SUPPORTED;
@@ -173,7 +185,7 @@ __C infiniStatus_t infiniopRandomSample(
 #undef CALCULATE
 }
 
-__C infiniStatus_t infiniopDestroyRandomSampleDescriptor(
+INFINI_EXTERN_C infiniStatus_t infiniopDestroyRandomSampleDescriptor(
     infiniopRandomSampleDescriptor_t desc) {
 
 #define DELETE(CASE, NAMESPACE)                                                          \
@@ -206,6 +218,9 @@ __C infiniStatus_t infiniopDestroyRandomSampleDescriptor(
 #endif
 #ifdef ENABLE_KUNLUN_API
         DELETE(INFINI_DEVICE_KUNLUN, kunlun);
+#endif
+#ifdef ENABLE_OPENCL_API
+        DELETE(INFINI_DEVICE_OPENCL, opencl);
 #endif
 
     default:
