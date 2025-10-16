@@ -23,8 +23,11 @@
 #ifdef ENABLE_KUNLUN_API
 #include "kunlun/rearrange_kunlun.h"
 #endif
+#ifdef ENABLE_OPENCL_API
+#include "opencl/rearrange_opencl.h"
+#endif
 
-__C infiniStatus_t infiniopCreateRearrangeDescriptor(
+INFINI_EXTERN_C infiniStatus_t infiniopCreateRearrangeDescriptor(
     infiniopHandle_t handle,
     infiniopRearrangeDescriptor_t *desc_ptr,
     infiniopTensorDescriptor_t dst,
@@ -64,14 +67,18 @@ __C infiniStatus_t infiniopCreateRearrangeDescriptor(
 #ifdef ENABLE_KUNLUN_API
         CREATE(INFINI_DEVICE_KUNLUN, kunlun);
 #endif
+#ifdef ENABLE_OPENCL_API
+        CREATE(INFINI_DEVICE_OPENCL, opencl);
+#endif
     default:
         return INFINI_STATUS_DEVICE_TYPE_NOT_SUPPORTED;
     }
 
+
 #undef CREATE
 }
 
-__C infiniStatus_t infiniopRearrange(
+INFINI_EXTERN_C infiniStatus_t infiniopRearrange(
     infiniopRearrangeDescriptor_t desc,
     void *dst,
     const void *src,
@@ -108,6 +115,9 @@ __C infiniStatus_t infiniopRearrange(
 #ifdef ENABLE_KUNLUN_API
         CALCULATE(INFINI_DEVICE_KUNLUN, kunlun);
 #endif
+#ifdef ENABLE_OPENCL_API
+        CALCULATE(INFINI_DEVICE_OPENCL, opencl);
+#endif
 
     default:
         return INFINI_STATUS_DEVICE_TYPE_NOT_SUPPORTED;
@@ -116,7 +126,7 @@ __C infiniStatus_t infiniopRearrange(
 #undef CALCULATE
 }
 
-__C infiniStatus_t infiniopDestroyRearrangeDescriptor(
+INFINI_EXTERN_C infiniStatus_t infiniopDestroyRearrangeDescriptor(
     infiniopRearrangeDescriptor_t desc) {
 
 #define DELETE(CASE, NAMESPACE)                                                      \
@@ -149,6 +159,9 @@ __C infiniStatus_t infiniopDestroyRearrangeDescriptor(
 #endif
 #ifdef ENABLE_KUNLUN_API
         DELETE(INFINI_DEVICE_KUNLUN, kunlun);
+#endif
+#ifdef ENABLE_OPENCL_API
+        DELETE(INFINI_DEVICE_OPENCL, opencl);
 #endif
 
     default:

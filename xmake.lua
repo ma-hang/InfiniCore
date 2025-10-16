@@ -1,4 +1,6 @@
 add_rules("mode.debug", "mode.release")
+add_requires("pybind11")
+
 -- Define color codes
 local GREEN = '\27[0;32m'
 local YELLOW = '\27[1;33m'
@@ -156,6 +158,19 @@ if has_config("ninetoothed") then
     add_defines("ENABLE_NINETOOTHED")
 end
 
+-- OpenCL
+option("opencl")
+    set_default(false)
+    set_showmenu(true)
+    set_description("Whether to compile implementations for OpenCL backend")
+option_end()
+
+if has_config("opencl") then
+    add_defines("ENABLE_OPENCL_API")
+    add_defines("INTEL")
+    includes("xmake/opencl.lua")
+end
+
 -- InfiniCCL
 option("ccl")
     set_default(false)
@@ -217,6 +232,9 @@ target("infinirt")
     if has_config("kunlun-xpu") then
         add_deps("infinirt-kunlun")
     end
+    if has_config("opencl") then
+        add_deps("infinirt-opencl")
+    end
     set_languages("cxx17")
     set_installdir(os.getenv("INFINI_ROOT") or (os.getenv(is_host("windows") and "HOMEPATH" or "HOME") .. "/.infini"))
     add_files("src/infinirt/*.cc")
@@ -266,6 +284,9 @@ target("infiniop")
     if has_config("kunlun-xpu") then
         add_deps("infiniop-kunlun")
     end
+    if has_config("opencl") then
+        add_deps("infiniop-opencl")
+    end
     set_languages("cxx17")
     add_files("src/infiniop/devices/handle.cc")
     add_files("src/infiniop/ops/*/operator.cc")
@@ -301,6 +322,9 @@ target("infiniccl")
     if has_config("moore-gpu") then
         add_deps("infiniccl-moore")
     end
+    if has_config("kunlun-xpu") then
+        add_deps("infiniccl-kunlun")
+    end
     
     set_languages("cxx17")
 
@@ -310,10 +334,22 @@ target("infiniccl")
     set_installdir(os.getenv("INFINI_ROOT") or (os.getenv(is_host("windows") and "HOMEPATH" or "HOME") .. "/.infini"))
 target_end()
 
-target("all")
+target("infinicore_c_api")
     set_kind("phony")
     add_deps("infiniop", "infinirt", "infiniccl")
     after_build(function (target) print(YELLOW .. "[Congratulations!] Now you can install the libraries with \"xmake install\"" .. NC) end)
+target_end()
+
+target("infinicore")
+    add_rules("python.library", {soabi = true})
+    add_packages("pybind11")
+
+    set_kind("shared")
+    add_deps("infinicore_c_api")
+
+    add_files("src/infinicore/*.cc")
+
+    set_installdir(os.getenv("INFINI_ROOT") or (os.getenv(is_host("windows") and "HOMEPATH" or "HOME") .. "/.infini"))
 target_end()
 
 -- Tests

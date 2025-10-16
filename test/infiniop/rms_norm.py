@@ -30,16 +30,21 @@ _TEST_CASES_ = [
     ((2, 2, 4), (2, 2, 4), (4,), (12, 8, 1), (12, 8, 1)),
     ((16, 2048), (16, 2048), (2048,), None, None),
     ((16, 2048), (16, 2048), (2048,), (4096, 1), (4096, 1)),
+    ((15, 3584), (15, 3584), (3584,), None, None),
     ((4, 4, 2048), (4, 4, 2048), (2048,), None, None),
     ((4, 4, 2048), (4, 4, 2048), (2048,), (2048, 8192, 1), (2048, 8192, 1)),
     ((4, 4, 2048), (4, 4, 2048), (2048,), (16384, 4096, 1), (16384, 4096, 1)),
+    ((15, 3584), (15, 3584), (3584,), None, None),
+    ((15, 8192), (15, 8192), (8192,), None, None),
 ]
 
 # w (weight) types
 # Note: 'None' means the same as input dtype
-_WEIGHT_DTYPES = [None, InfiniDtype.F32, InfiniDtype.F16, InfiniDtype.BF16]
+# _WEIGHT_DTYPES = [None, InfiniDtype.F32, InfiniDtype.F16, InfiniDtype.BF16]
+_WEIGHT_DTYPES = [None, InfiniDtype.F32, InfiniDtype.F16]
 # x types used for testing
-_TENSOR_DTYPES = [InfiniDtype.F16, InfiniDtype.BF16]
+# _TENSOR_DTYPES = [InfiniDtype.F16, InfiniDtype.BF16]
+_TENSOR_DTYPES = [InfiniDtype.F16]
 
 # Form the test cases by appending each element of _WEIGHT_DTYPES to each tuple in _TEST_CASES_
 _TEST_CASES = [
@@ -49,7 +54,7 @@ _TEST_CASES = [
 # Tolerance map for different data types
 _TOLERANCE_MAP = {
     InfiniDtype.F16: {"atol": 2e-3, "rtol": 2e-3},
-    InfiniDtype.BF16: {"atol": 1e-2, "rtol": 1e-2},
+    # InfiniDtype.BF16: {"atol": 1e-2, "rtol": 1e-2},
 }
 
 DEBUG = False

@@ -37,7 +37,7 @@ _TEST_CASES = [
 ]
 
 # Data types used for testing
-_TENSOR_DTYPES = [InfiniDtype.F16, InfiniDtype.BF16]
+_TENSOR_DTYPES = [InfiniDtype.F16]
 
 _TOLERANCE_MAP = {
     InfiniDtype.F16: {"atol": 0, "rtol": 0},

@@ -10,7 +10,8 @@
 #endif
 
 #ifdef __cplusplus
-#define __C extern "C"
+// #define __C extern "C"  与emmintrin.h产生冲突，建议弃用用该宏
+#define INFINI_EXTERN_C extern "C"
 #include <cstddef>
 #else
 #define __C
@@ -46,6 +47,7 @@ typedef enum {
     INFINI_DEVICE_ILUVATAR = 6,
     INFINI_DEVICE_KUNLUN = 7,
     INFINI_DEVICE_SUGON = 8,
+    INFINI_DEVICE_OPENCL = 9,
     INFINI_DEVICE_TYPE_COUNT
 } infiniDevice_t;
 
